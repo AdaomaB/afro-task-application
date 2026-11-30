@@ -27,6 +27,7 @@ import {
 import api from "../services/api";
 import toast from "react-hot-toast";
 import ProfileCompletionWidget from "../components/ProfileCompletionWidget";
+import StarRating from "../components/StarRating";
 
 const PROJECT_CATEGORIES = [
   "Web Development",
@@ -754,9 +755,18 @@ useEffect(() => {
             >
               <div className="grid grid-rows-1 md:grid-cols-1 justify-between items-end">
                 <div>
-                  <h1 className={`lg:text-3xl text-xl font-bold mb-2 ${dark ? 'text-white' : 'text-gray-900'}`}>
+                  <h1 className={`lg:text-3xl text-xl font-bold mb-1 ${dark ? 'text-white' : 'text-gray-900'}`}>
                     {profile?.fullName}
                   </h1>
+                  {isFreelancer && profile?.averageRating > 0 && (
+                    <div className="mb-2">
+                      <StarRating
+                        rating={profile.averageRating}
+                        total={profile.totalReviews}
+                        size="md"
+                      />
+                    </div>
+                  )}
                   <div className={`flex items-center gap-4 lg:text-base text-sm mb-4 ${dark ? 'text-gray-400' : 'text-gray-600'}`}>
                     {profile?.country && (
                       <div className="flex items-center gap-1">
