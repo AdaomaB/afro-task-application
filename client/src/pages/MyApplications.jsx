@@ -5,10 +5,13 @@ import toast from 'react-hot-toast';
 import { AuthContext } from '../context/AuthContext';
 import { useDarkMode } from '../context/DarkModeContext';
 import Sidebar from '../components/Sidebar';
+import EmptyState from '../components/EmptyState';
+import { useNavigate } from 'react-router-dom';
 
 const MyApplications = () => {
   const { logout } = useContext(AuthContext);
   const { dark } = useDarkMode();
+  const navigate = useNavigate();
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [withdrawingId, setWithdrawingId] = useState(null);
@@ -109,9 +112,13 @@ const MyApplications = () => {
           )}
 
           {applications.length === 0 && !loading && (
-            <div className="text-center py-12">
-              <p className={`text-lg ${dark ? 'text-gray-400' : 'text-gray-500'}`}>No applications yet</p>
-            </div>
+            <EmptyState
+              type="applications"
+              title="No applications yet"
+              description="Browse open jobs and submit your first proposal to get started."
+              actionLabel="Explore Jobs"
+              onAction={() => navigate('/freelancer/jobs')}
+            />
           )}
         </motion.div>
       </div>
