@@ -460,3 +460,34 @@ export const getBookmarkedJobs = async (req, res) => {
     res.status(500).json({ message: 'Failed to fetch bookmarked jobs' });
   }
 };
+
+// Close/fill a job (client only)
+export const closeJob = async (req, res) => {
+  try {
+    const { jobId } = req.params;
+    const clientId = req.user.userId;
+
+    const jobDoc = await db.collection('jobs').doc(jobId).get();
+    if (!jobDoc.exists) {
+      return res.status(404).json({ message: 'Job not found' });
+    }
+
+    if (jobDoc.data().clientId !== clientId) {
+      return res.status(403).json({ message: 'You can only close your own jobs' });
+    }
+
+    if (jobDoc.data().status === 'closed') {
+      return res.status(400).json({ message: 'Job is already closed' });
+    }
+
+    await db.collection('jobs').doc(jobId).update({
+      status: 'closed',
+      closedAt: new Date().toISOString()
+    });
+
+    res.json({ success: true, message: 'Job closed successfully' });
+  } catch (error) {
+    console.error('Close job error:', error);
+    res.status(500).json({ message: 'Failed to close job' });
+  }
+};

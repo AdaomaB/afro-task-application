@@ -21,6 +21,7 @@ const MyJobs = () => {
   const [comments, setComments] = useState({});
   const [newComment, setNewComment] = useState({});
   const [showComments, setShowComments] = useState({});
+  const [closingJobId, setClosingJobId] = useState(null);
 
   useEffect(() => {
     fetchJobs();
@@ -45,6 +46,20 @@ const MyJobs = () => {
       setShowModal(true);
     } catch (error) {
       toast.error("Failed to load applicants");
+    }
+  };
+
+  const handleCloseJob = async (jobId) => {
+    if (!window.confirm('Close this job? It will no longer accept new applications.')) return;
+    setClosingJobId(jobId);
+    try {
+      await api.patch(`/jobs/${jobId}/close`);
+      toast.success('Job closed successfully');
+      setJobs(prev => prev.map(j => j.id === jobId ? { ...j, status: 'closed' } : j));
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to close job');
+    } finally {
+      setClosingJobId(null);
     }
   };
 
@@ -398,6 +413,15 @@ const MyJobs = () => {
                           >
                             View Applicants
                           </button>
+                          {job.status === 'open' && (
+                            <button
+                              onClick={() => handleCloseJob(job.id)}
+                              disabled={closingJobId === job.id}
+                              className="px-5 py-2.5 border border-red-300 text-red-600 hover:bg-red-50 rounded-lg font-medium transition disabled:opacity-50"
+                            >
+                              {closingJobId === job.id ? 'Closing...' : 'Close Job'}
+                            </button>
+                          )}
                         </div>
 
                         {/* Comments Section */}
