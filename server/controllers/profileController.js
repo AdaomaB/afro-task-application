@@ -298,6 +298,31 @@ export const getProfileViewStats = async (req, res) => {
   }
 };
 
+// Toggle freelancer availability
+export const toggleAvailability = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+
+    const userDoc = await db.collection('users').doc(userId).get();
+    if (!userDoc.exists) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const current = userDoc.data().isAvailable ?? true;
+    const updated = !current;
+
+    await db.collection('users').doc(userId).update({
+      isAvailable: updated,
+      updatedAt: new Date().toISOString()
+    });
+
+    res.json({ success: true, isAvailable: updated });
+  } catch (error) {
+    console.error('Toggle availability error:', error);
+    res.status(500).json({ message: 'Failed to update availability' });
+  }
+};
+
 // Update profile with image upload
 export const updateProfile = async (req, res) => {
   try {

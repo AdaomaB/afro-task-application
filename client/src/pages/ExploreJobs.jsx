@@ -6,11 +6,15 @@ import Sidebar from '../components/Sidebar';
 import Navbar from '../components/navbar/Navbar';
 import JobCard from '../components/JobCard';
 import { useDarkMode } from '../context/DarkModeContext';
+import { Bookmark, BookmarkCheck } from 'lucide-react';
+import EmptyState from '../components/EmptyState';
 
 const ExploreJobs = () => {
   const { dark } = useDarkMode();
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
+  const [togglingBookmark, setTogglingBookmark] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [showJobDetails, setShowJobDetails] = useState(false);
   const [selectedJob, setSelectedJob] = useState(null);
@@ -49,6 +53,7 @@ const ExploreJobs = () => {
 
   useEffect(() => {
     fetchJobs();
+    fetchBookmarks();
   }, []);
 
   const fetchJobs = async () => {
@@ -59,6 +64,34 @@ const ExploreJobs = () => {
       toast.error('Failed to load jobs');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchBookmarks = async () => {
+    try {
+      const res = await api.get('/jobs/saved/bookmarks');
+      setBookmarkedIds(new Set((res.data.jobs || []).map(j => j.id)));
+    } catch {
+      // non-freelancers will get 403 — silent fail
+    }
+  };
+
+  const handleBookmark = async (e, jobId) => {
+    e.stopPropagation();
+    if (togglingBookmark === jobId) return;
+    setTogglingBookmark(jobId);
+    try {
+      const res = await api.post(`/jobs/${jobId}/bookmark`);
+      setBookmarkedIds(prev => {
+        const next = new Set(prev);
+        res.data.bookmarked ? next.add(jobId) : next.delete(jobId);
+        return next;
+      });
+      toast.success(res.data.bookmarked ? 'Job saved!' : 'Job unsaved');
+    } catch {
+      toast.error('Failed to save job');
+    } finally {
+      setTogglingBookmark(null);
     }
   };
 
@@ -370,6 +403,16 @@ const ExploreJobs = () => {
                         <div className="flex flex-col sm:flex-row gap-3">
                           <button onClick={() => handleApply(job)} className="flex-1 sm:flex-none px-6 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition">Apply Now</button>
                           <button onClick={() => handleLearnMore(job)} className={`flex-1 sm:flex-none px-6 py-2.5 border rounded-lg transition ${dark ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}>Learn More</button>
+                          <button
+                            onClick={(e) => handleBookmark(e, job.id)}
+                            disabled={togglingBookmark === job.id}
+                            title={bookmarkedIds.has(job.id) ? 'Remove bookmark' : 'Save job'}
+                            className={`p-2.5 rounded-lg border transition ${bookmarkedIds.has(job.id) ? 'bg-green-50 border-green-300 text-green-600' : dark ? 'border-gray-600 text-gray-400 hover:bg-gray-700' : 'border-gray-300 text-gray-500 hover:bg-gray-50'}`}
+                          >
+                            {bookmarkedIds.has(job.id)
+                              ? <BookmarkCheck className="w-5 h-5" />
+                              : <Bookmark className="w-5 h-5" />}
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -379,15 +422,11 @@ const ExploreJobs = () => {
             )}
 
             {jobs.length === 0 && !loading && (
-              <div className="text-center py-12">
-                <div className={`w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-4 ${dark ? 'bg-gray-700' : 'bg-gray-100'}`}>
-                  <svg className="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                  </svg>
-                </div>
-                <p className={`text-lg ${dark ? 'text-gray-400' : 'text-gray-500'}`}>No jobs available at the moment</p>
-                <p className={`text-sm mt-2 ${dark ? 'text-gray-500' : 'text-gray-400'}`}>Check back later for new opportunities</p>
-              </div>
+              <EmptyState
+                type="jobs"
+                title="No jobs available right now"
+                description="Check back soon — new opportunities are posted daily."
+              />
             )}
           </motion.div>
         </div>

@@ -8,7 +8,10 @@ import {
   getJobViewers,
   addJobComment,
   getJobComments,
-  likeJobComment
+  likeJobComment,
+  toggleBookmarkJob,
+  getBookmarkedJobs,
+  closeJob
 } from '../controllers/jobController.js';
 import { protect, restrictTo } from '../middlewares/auth.js';
 
@@ -25,5 +28,12 @@ router.get('/:jobId/viewers', protect, getJobViewers);
 router.post('/:jobId/comments', protect, addJobComment);
 router.get('/:jobId/comments', protect, getJobComments);
 router.post('/:jobId/comments/:commentId/like', protect, likeJobComment);
+
+// Bookmark routes
+router.post('/:jobId/bookmark', protect, restrictTo('freelancer'), toggleBookmarkJob);
+router.get('/saved/bookmarks', protect, restrictTo('freelancer'), getBookmarkedJobs);
+
+// Close job
+router.patch('/:jobId/close', protect, restrictTo('client'), closeJob);
 
 export default router;

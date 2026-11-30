@@ -394,3 +394,100 @@ export const likeJobComment = async (req, res) => {
     res.status(500).json({ message: 'Failed to like comment' });
   }
 };
+
+// Toggle bookmark (save) a job
+export const toggleBookmarkJob = async (req, res) => {
+  try {
+    const { jobId } = req.params;
+    const userId = req.user.userId;
+
+    const jobDoc = await db.collection('jobs').doc(jobId).get();
+    if (!jobDoc.exists) {
+      return res.status(404).json({ message: 'Job not found' });
+    }
+
+    const bookmarkRef = db.collection('jobBookmarks').doc(`${userId}_${jobId}`);
+    const bookmarkDoc = await bookmarkRef.get();
+
+    if (bookmarkDoc.exists) {
+      await bookmarkRef.delete();
+      return res.json({ success: true, bookmarked: false });
+    }
+
+    await bookmarkRef.set({
+      userId,
+      jobId,
+      createdAt: new Date().toISOString()
+    });
+
+    res.json({ success: true, bookmarked: true });
+  } catch (error) {
+    console.error('Toggle bookmark error:', error);
+    res.status(500).json({ message: 'Failed to toggle bookmark' });
+  }
+};
+
+// Get all bookmarked jobs for the current user
+export const getBookmarkedJobs = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+
+    const bookmarksSnapshot = await db.collection('jobBookmarks')
+      .where('userId', '==', userId)
+      .get();
+
+    if (bookmarksSnapshot.empty) {
+      return res.json({ success: true, jobs: [] });
+    }
+
+    const jobIds = bookmarksSnapshot.docs.map(d => d.data().jobId);
+
+    // Fetch jobs in batches (Firestore 'in' limit is 10)
+    const batches = [];
+    for (let i = 0; i < jobIds.length; i += 10) {
+      batches.push(jobIds.slice(i, i + 10));
+    }
+
+    const jobDocs = [];
+    for (const batch of batches) {
+      const snap = await db.collection('jobs').where('__name__', 'in', batch).get();
+      snap.docs.forEach(d => jobDocs.push({ id: d.id, ...d.data() }));
+    }
+
+    res.json({ success: true, jobs: jobDocs });
+  } catch (error) {
+    console.error('Get bookmarked jobs error:', error);
+    res.status(500).json({ message: 'Failed to fetch bookmarked jobs' });
+  }
+};
+
+// Close/fill a job (client only)
+export const closeJob = async (req, res) => {
+  try {
+    const { jobId } = req.params;
+    const clientId = req.user.userId;
+
+    const jobDoc = await db.collection('jobs').doc(jobId).get();
+    if (!jobDoc.exists) {
+      return res.status(404).json({ message: 'Job not found' });
+    }
+
+    if (jobDoc.data().clientId !== clientId) {
+      return res.status(403).json({ message: 'You can only close your own jobs' });
+    }
+
+    if (jobDoc.data().status === 'closed') {
+      return res.status(400).json({ message: 'Job is already closed' });
+    }
+
+    await db.collection('jobs').doc(jobId).update({
+      status: 'closed',
+      closedAt: new Date().toISOString()
+    });
+
+    res.json({ success: true, message: 'Job closed successfully' });
+  } catch (error) {
+    console.error('Close job error:', error);
+    res.status(500).json({ message: 'Failed to close job' });
+  }
+};

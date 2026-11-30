@@ -390,3 +390,44 @@ export const rejectApplication = async (req, res) => {
     res.status(500).json({ message: 'Failed to reject application' });
   }
 };
+
+// Withdraw a pending application (freelancer only)
+export const withdrawApplication = async (req, res) => {
+  try {
+    const { applicationId } = req.params;
+    const freelancerId = req.user.userId;
+
+    const appDoc = await db.collection('applications').doc(applicationId).get();
+    if (!appDoc.exists) {
+      return res.status(404).json({ message: 'Application not found' });
+    }
+
+    const appData = appDoc.data();
+
+    if (appData.freelancerId !== freelancerId) {
+      return res.status(403).json({ message: 'You can only withdraw your own applications' });
+    }
+
+    if (appData.status !== 'pending') {
+      return res.status(400).json({ message: `Cannot withdraw an application with status "${appData.status}"` });
+    }
+
+    await db.collection('applications').doc(applicationId).update({
+      status: 'withdrawn',
+      withdrawnAt: new Date().toISOString()
+    });
+
+    // Decrement job applicants count
+    const jobRef = db.collection('jobs').doc(appData.jobId);
+    const jobDoc = await jobRef.get();
+    if (jobDoc.exists) {
+      const current = jobDoc.data().applicantsCount || 0;
+      await jobRef.update({ applicantsCount: Math.max(0, current - 1) });
+    }
+
+    res.json({ success: true, message: 'Application withdrawn successfully' });
+  } catch (error) {
+    console.error('Withdraw application error:', error);
+    res.status(500).json({ message: 'Failed to withdraw application' });
+  }
+};

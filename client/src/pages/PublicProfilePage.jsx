@@ -27,6 +27,7 @@ import {
 import api from "../services/api";
 import toast from "react-hot-toast";
 import ProfileCompletionWidget from "../components/ProfileCompletionWidget";
+import StarRating from "../components/StarRating";
 
 const PROJECT_CATEGORIES = [
   "Web Development",
@@ -107,6 +108,8 @@ const PublicProfilePage = () => {
   const [savingProfile, setSavingProfile] = useState(false);
 
   const isOwnProfile = user?.id === userId;
+  const [availability, setAvailability] = useState(null);
+  const [togglingAvailability, setTogglingAvailability] = useState(false);
 
   const isFreelancer = profile?.role === "freelancer";
   const isClient = profile?.role === "client";
@@ -433,6 +436,7 @@ useEffect(() => {
       }
 
       setProfile(profileData);
+      setAvailability(profileData.isAvailable ?? true);
     } catch (error) {
       toast.error("Failed to load profile");
     } finally {
@@ -446,6 +450,20 @@ useEffect(() => {
       setFollowing(response.data.following);
     } catch (error) {
       console.error("Failed to check follow status");
+    }
+  };
+
+  const handleToggleAvailability = async () => {
+    if (togglingAvailability) return;
+    setTogglingAvailability(true);
+    try {
+      const res = await api.patch('/profile/availability');
+      setAvailability(res.data.isAvailable);
+      toast.success(res.data.isAvailable ? 'You are now available for work' : 'You are now set as unavailable');
+    } catch (err) {
+      toast.error('Failed to update availability');
+    } finally {
+      setTogglingAvailability(false);
     }
   };
 
@@ -737,9 +755,18 @@ useEffect(() => {
             >
               <div className="grid grid-rows-1 md:grid-cols-1 justify-between items-end">
                 <div>
-                  <h1 className={`lg:text-3xl text-xl font-bold mb-2 ${dark ? 'text-white' : 'text-gray-900'}`}>
+                  <h1 className={`lg:text-3xl text-xl font-bold mb-1 ${dark ? 'text-white' : 'text-gray-900'}`}>
                     {profile?.fullName}
                   </h1>
+                  {isFreelancer && profile?.averageRating > 0 && (
+                    <div className="mb-2">
+                      <StarRating
+                        rating={profile.averageRating}
+                        total={profile.totalReviews}
+                        size="md"
+                      />
+                    </div>
+                  )}
                   <div className={`flex items-center gap-4 lg:text-base text-sm mb-4 ${dark ? 'text-gray-400' : 'text-gray-600'}`}>
                     {profile?.country && (
                       <div className="flex items-center gap-1">
@@ -752,6 +779,16 @@ useEffect(() => {
                         <Briefcase className="w-4 h-4" />
                         <span>{profile.skillCategory}</span>
                       </div>
+                    )}
+                    {isFreelancer && (
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                        availability
+                          ? 'bg-green-100 text-green-700'
+                          : 'bg-gray-100 text-gray-500'
+                      }`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${availability ? 'bg-green-500' : 'bg-gray-400'}`} />
+                        {availability ? 'Available' : 'Unavailable'}
+                      </span>
                     )}
                   </div>
 
@@ -786,7 +823,21 @@ useEffect(() => {
                     </div>
 
                     {isOwnProfile && activeTab === "about" && (
-                    <div className="flex items-center justify-end">
+                    <div className="flex items-center justify-end gap-2">
+                      {isFreelancer && (
+                        <button
+                          onClick={handleToggleAvailability}
+                          disabled={togglingAvailability}
+                          title={availability ? 'Set as Unavailable' : 'Set as Available'}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold transition border ${
+                            availability
+                              ? 'bg-green-50 border-green-300 text-green-700 hover:bg-green-100'
+                              : 'bg-gray-100 border-gray-300 text-gray-600 hover:bg-gray-200'
+                          } disabled:opacity-50`}
+                        >
+                          {togglingAvailability ? '...' : availability ? '✓ Available' : '✗ Unavailable'}
+                        </button>
+                      )}
                       <button
                         onClick={openEditProfile}
                         className={`px-6 py-3 font-medium transition flex items-end justify-end gap-2 mx-auto ${dark ? 'text-gray-300' : 'text-gray-600'}`}
