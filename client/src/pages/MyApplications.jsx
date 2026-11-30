@@ -11,6 +11,7 @@ const MyApplications = () => {
   const { dark } = useDarkMode();
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [withdrawingId, setWithdrawingId] = useState(null);
 
   useEffect(() => {
     fetchApplications();
@@ -27,11 +28,28 @@ const MyApplications = () => {
     }
   };
 
+  const handleWithdraw = async (applicationId) => {
+    if (!window.confirm('Withdraw this application? This cannot be undone.')) return;
+    setWithdrawingId(applicationId);
+    try {
+      await api.delete(`/applications/${applicationId}/withdraw`);
+      toast.success('Application withdrawn');
+      setApplications(prev =>
+        prev.map(a => a.id === applicationId ? { ...a, status: 'withdrawn' } : a)
+      );
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to withdraw application');
+    } finally {
+      setWithdrawingId(null);
+    }
+  };
+
   const getStatusColor = (status) => {
     switch (status) {
       case 'pending': return 'bg-yellow-100 text-yellow-700';
       case 'accepted': return 'bg-green-100 text-green-700';
       case 'rejected': return 'bg-red-100 text-red-700';
+      case 'withdrawn': return 'bg-gray-100 text-gray-500';
       default: return 'bg-gray-100 text-gray-700';
     }
   };
@@ -74,6 +92,17 @@ const MyApplications = () => {
                       {app.status}
                     </span>
                   </div>
+                  {app.status === 'pending' && (
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        onClick={() => handleWithdraw(app.id)}
+                        disabled={withdrawingId === app.id}
+                        className="px-4 py-2 text-sm text-red-600 border border-red-300 rounded-lg hover:bg-red-50 transition disabled:opacity-50"
+                      >
+                        {withdrawingId === app.id ? 'Withdrawing...' : 'Withdraw Application'}
+                      </button>
+                    </div>
+                  )}
                 </motion.div>
               ))}
             </div>
