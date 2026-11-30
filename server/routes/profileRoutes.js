@@ -9,7 +9,8 @@ import {
   deletePortfolioItem,
   getProfileViewStats,
   updateProfile,
-  uploadImage
+  uploadImage,
+  toggleAvailability
 } from '../controllers/profileController.js';
 import { protect } from '../middlewares/auth.js';
 import { upload } from '../middlewares/upload.js';
@@ -39,6 +40,7 @@ router.get('/public/:userId', (req, res, next) => {
 router.get('/my', protect, getMyProfile);
 router.get('/view-stats', protect, getProfileViewStats);
 router.put('/update', protect, upload.single('profileImage'), updateProfile);
+router.patch('/availability', protect, toggleAvailability);
 router.put('/about', protect, updateAbout);
 router.post('/upload-image', protect, upload.single('image'), uploadImage);
 router.post('/services', protect, addService);
